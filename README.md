@@ -14,10 +14,10 @@ If you are seeing all of these repos for the first time, the relationship is:
 
 - [`karpathy/autoresearch`](https://github.com/karpathy/autoresearch)
   - the original "search over training code" idea
-- `test-time-rl-discover-autoresearch`
+- [`Aum08Desai/test-time-rl-discover-autoresearch`](https://github.com/Aum08Desai/test-time-rl-discover-autoresearch)
   - extends that idea with RL and GRPO so a model can learn to make better edits to `train.py`
   - uses Hyperbolic and Tinker in the outer workflow
-- `autoresearch-mlx`
+- [`trevin-creator/autoresearch-mlx`](https://github.com/trevin-creator/autoresearch-mlx)
   - makes the original autoresearch-style inner loop runnable on a Mac with MLX instead of rented CUDA GPUs
 - this repo
   - combines those two lines of work into a local-first Apple Silicon workflow for the RL-driven version
@@ -28,9 +28,9 @@ So this repo is not just "the RL repo on a Mac" and not just "an MLX port." It i
 
 I found the original autoresearch idea compelling because it gives you a concrete way to search for better training code instead of guessing.
 
-Then the RL version made that idea more ambitious: instead of just sampling edits, it uses RL and GRPO to train a model to make better edits to `train.py`.
+Then [`Aum08Desai/test-time-rl-discover-autoresearch`](https://github.com/Aum08Desai/test-time-rl-discover-autoresearch) made that idea more ambitious: instead of just sampling edits, it uses RL and GRPO to train a model to make better edits to `train.py`.
 
-And the MLX version made the local story much more realistic for Mac users by showing that the inner loop did not have to depend on rented GPUs.
+And [`trevin-creator/autoresearch-mlx`](https://github.com/trevin-creator/autoresearch-mlx) made the local story much more realistic for Mac users by showing that the inner loop did not have to depend on rented GPUs.
 
 But there still was not a clean, local-first version of the RL-driven workflow that an unfamiliar developer could clone, understand, and run on Apple Silicon.
 
