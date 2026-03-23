@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+
+.venv/
+runs/
+metrics.json
+
+smoke_train.log
+wrapper_smoke.log
+

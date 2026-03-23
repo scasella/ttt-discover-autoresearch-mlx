@@ -1,0 +1,91 @@
+# Port notes
+
+- The local MLX path is validated with:
+  - `AUTORESEARCH_MLX_MEMORY_LIMIT_GB=12`
+  - `AUTORESEARCH_MLX_CACHE_LIMIT_GB=1`
+  - `AUTORESEARCH_MLX_EVAL_BATCH_SIZE=64`
+  - `AUTORESEARCH_EVAL_TOKENS=1572864`
+  - `max_concurrent_evaluations=1`
+- Local candidate evaluation now defaults to a tier ladder on the Mac-local backend:
+  - `tier1_screen`: `60s`, `262144` eval tokens, `+0.12` margin vs the short baseline
+  - `tier2_confirm`: `180s`, `786432` eval tokens, `+0.06` margin vs the medium baseline
+  - `tier3_full`: `300s`, `1572864` eval tokens, full comparison against the current best
+- Tier-matched baseline anchors are cached once per run in `baseline_tiers.json`, and candidate workspaces now keep per-tier logs and metrics under `tiers/<tier-name>/`.
+- On this Mac, the smoke run completed with `val_bpb: 1.794625` and `peak_vram_mb: 8600.2`.
+- A short real trainer smoke with `AUTORESEARCH_TIME_BUDGET_SEC=15` completed with `training_seconds: 15.1`, `total_seconds: 17.0`, `val_bpb: 2.482126`, and `peak_vram_mb: 6933.8`, which confirms the time-budget override works.
+- A deterministic tier validation confirmed that:
+  - an obviously worse candidate stops at `tier1_screen`
+  - a better candidate reaches `tier3_full`
+  - tiered screening saved about `0.24s` versus the same fake candidate on the old full-run-only path
+- A real provider-backed smoke run with the new tier ladder completed at `runs/20260322_093629`:
+  - full baseline: `1.612987`
+  - cached anchors: `tier1_screen=2.103524`, `tier2_confirm=1.746533`
+  - sampled candidate: screened out at `tier1_screen` with `val_bpb: 2.436954`
+  - candidate wall time: about `63s` instead of a full 5-minute local run
+  - the run still ended with `Training completed successfully`
+- A real `3`-step live run at `/tmp/ttt_ar_tiered_multistep_3x1x2_run` validated the ladder under a slightly longer search:
+  - full baseline: `1.585742`
+  - cached anchors: `tier1_screen=2.133872`, `tier2_confirm=1.741699`
+  - outcomes: `2` tier-1 screens, `3` preflight rejections, `1` full-tier success
+  - the winning candidate passed all three tiers at `2.001002 -> 1.698285 -> 1.582755`
+  - the live winner used `peak_vram_mb: 6933.7`
+  - candidate-only local time fell from a hypothetical `1857.0s` full-run-only path to `434.4s`
+  - even after paying for the extra short and medium baseline anchors, the whole run still saved about `19.6` minutes versus evaluating all six candidates as full 5-minute runs
+- A real `10`-step live run at `/tmp/ttt_ar_tiered_multistep_10x1x2_run` finished cleanly with the same tier ladder:
+  - full baseline: `1.574476`
+  - cached anchors: `tier1_screen=2.177967`, `tier2_confirm=1.745842`
+  - outcomes across `20` candidates: `8` preflight rejections, `8` tier-1 screens, `3` tier-2 screens, `1` full-tier success
+  - the only full-tier candidate reached `1.621590`, so the baseline stayed best
+  - candidate-only local time fell from a hypothetical `100.0` minutes to `30.1` minutes
+  - even after paying for the extra short and medium baseline anchors, the run still saved about `65.7` minutes versus evaluating all twenty candidates as full 5-minute runs
+- A real `25`-step live run at `/tmp/ttt_ar_tiered_multistep_25x1x2_run` finished cleanly with the same tier ladder:
+  - full baseline: `1.609460`
+  - cached anchors: `tier1_screen=2.124945`, `tier2_confirm=1.741692`
+  - outcomes across `50` candidates: `22` preflight rejections, `15` tier-1 screens, `1` tier-2 screen, `4` invalid candidates, `2` crashes, `6` full-tier successes
+  - the best full-tier winner improved steadily across the run and finished at `1.523455`
+  - full-tier winners were `1.606334`, `1.590656`, `1.588556`, `1.574371`, and finally `1.523455` (`1.615004` was a losing full-tier run between winners)
+  - only `6` of `50` candidate slots consumed a full 5-minute evaluation
+  - actual local evaluation time was about `84.3` minutes instead of a hypothetical `255.2` minutes full-run-only path
+  - even after paying for the extra short and medium baseline anchors, the tier ladder still saved about `170.9` minutes of local evaluation time
+- `configs/ttt_discover_autoresearch_mlx_m4_24gb_smoke.yaml` is the repo-owned one-step live validation preset used by `./run_local_m4.sh smoke`.
+- The local runner now retries candidate evaluations with smaller MLX settings if the subprocess crashes in a way that looks like memory pressure, and it writes the retry trail to `local_retry_manifest.json`.
+- The local preflight now rejects search proposals that exceed `4x` the current model-capacity proxy, `3x` the current activation-size proxy, or `2x` the current `DEVICE_BATCH_SIZE`.
+- The local preflight also rejects proposals that exceed `6x` the current full-attention footprint proxy, which catches deeper all-`L` candidates that looked acceptable on simpler size checks but ran too close to the memory ceiling.
+- The guardrails are now anchored to the run's original baseline as well as the immediate parent state, so a bad oversized candidate cannot loosen the limits for the next search step.
+- The anchored guardrails now also cap the full-attention footprint at `3x` the original run baseline, which specifically blocks the repeated `SSSL -> L` full-attention flips that kept losing on this Mac.
+- Fresh candidate workspaces now drop inherited `metrics.json` and old log files so a failed run cannot accidentally reuse an older score.
+- `prepare.py` now repairs older caches by rebuilding `token_bytes.npy` from `tokenizer.pkl` when only `token_bytes.pt` exists.
+- The MLX attention path required mask tensors to match the active output dtype; this is now handled in `train.py`.
+- `pyproject.toml` now declares `requires-python = ">=3.11,<3.14"` so `uv sync` can resolve the pinned `ttt-discover` dependency correctly.
+- Repeated baseline runs on this shared Mac produced `val_bpb` values of `1.791499`, `1.851186`, and `1.841432` with the same local settings, so score moves smaller than roughly `0.06` should be treated as possible run-to-run noise.
+- The first guarded live RL run at `/tmp/ttt_ar_guarded_validate_run` finished with baseline `1.864011`, rejected `2` oversized candidates before training, and evaluated `2` smaller candidates at `1.908615` and `2.330532`; baseline remained best.
+- A follow-up guarded live RL run at `/tmp/ttt_ar_guarded_validate_v2_run` finished with baseline `1.873042` and found a winning smaller-scope candidate at `1.683656`; both accepted candidates stayed below `10 GB` peak VRAM (`9618.7 MB` and `8578.2 MB`).
+- A follow-up live validation run at `/tmp/ttt_ar_anchor_validate_run` rejected a deeper candidate before training, but it still allowed one same-size all-full-attention candidate to run; that candidate scored `2.126380` against a `1.710864` baseline, which motivated the tighter anchored full-attention limit.
+- A second follow-up live validation run at `/tmp/ttt_ar_anchor_validate_v2_run` no longer spent its budget on all-full-attention ideas. It found a simple smaller-batch winner at `1.554106` with `peak_vram_mb: 6933.8`, while a wider candidate crashed after exhausting the local retry ladder.
+- The repo baseline now keeps the earlier short-horizon schedule change and also adopts the latest smaller-batch win (`TOTAL_BATCH_SIZE = 2**14`, `DEVICE_BATCH_SIZE = 8`, `WARMUP_RATIO = 0.02`, `WARMDOWN_RATIO = 0.0`, `FINAL_LR_FRAC = 1.0`).
+- A direct repo re-run of that promoted baseline validated at `val_bpb: 1.682318` with `peak_vram_mb: 6933.8`.
+- A direct control re-run of the old baseline from `/tmp/ttt_ar_anchor_validate_v2_run/baseline/workspace` scored `1.722490` with `peak_vram_mb: 8578.2`, so the current repo default still came out ahead on a same-machine side-by-side check.
+- The repo has now been cleaned up into a local-first shape for unfamiliar developers:
+  - the copied reference trees were removed from the repo root
+  - the main onboarding flow now lives in `README.md`, `CONTRIBUTING.md`, and `docs/`
+  - a root `.gitignore`, `.env.example`, and small CI workflow were added
+- The repo baseline now promotes the later `25`-step winner from `/tmp/ttt_ar_tiered_multistep_25x1x2_run/candidates/0016_candidate_d695f352`, not the earlier smaller-batch milestone:
+  - `TOTAL_BATCH_SIZE = 2**14`
+  - `DEVICE_BATCH_SIZE = 8`
+  - `DEPTH = 2`
+  - `WARMUP_RATIO = 0.15`
+  - `FINAL_LR_FRAC = 0.2`
+  - lower AdamW learning rates with cosine decay
+- Fresh validation after that promotion on the cleaned repo produced:
+  - direct `uv run train.py`: `val_bpb: 1.551023`, `peak_vram_mb: 6842.4`
+  - `./run_local_m4.sh smoke` baseline: `1.510069`
+  - smoke cached anchors: `tier1_screen=1.898439`, `tier2_confirm=1.640454`
+- A longer follow-up search from that promoted baseline at `/tmp/ttt_ar_promoted_search_run` kept the baseline best at `1.691066`; `4` accepted candidates scored `1.806753`, `1.951444`, `2.086849`, and `2.154483`, while `2` more were rejected before training.
+- Those regressions were mostly deeper or reshaped model variants, so the rollout prompt now explicitly pushes the search to try schedule and optimizer changes before geometry changes once a strong local baseline is in place.
+- A one-step validation run after that prompt tightening at `/tmp/ttt_ar_prompt_tighten_validate_run` produced two accepted candidates that both stayed at `DEPTH = 4` instead of jumping to deeper model shapes.
+- In that validation run, baseline scored `1.658720`, the more architecture-adjacent candidate scored `2.074851`, and the schedule-only candidate scored `1.859393`; baseline still held, but the candidate mix was noticeably more conservative and on-target.
+- A follow-up two-step run at `/tmp/ttt_ar_prompt_tighten_multistep_run` exposed a drift bug in the old guardrail logic: once a worse larger candidate was accepted, the next step compared against that larger parent and allowed an even wider `53.5M`-parameter model that scored `2.383537`.
+- Replaying those exact bad candidates through the fixed preflight now rejects all of them locally before training:
+  - the depth-6 candidate at `1.937403`
+  - the doubled-`DEVICE_BATCH_SIZE` candidate at `2.087124`
+  - the `53.5M`-parameter widened child candidate at `2.383537`

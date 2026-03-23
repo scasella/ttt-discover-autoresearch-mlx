@@ -1,0 +1,44 @@
+model_name: openai/gpt-oss-120b
+provider: null
+api_base: null
+target_val_bpb: 0.97
+max_steps: 12
+groups_per_step: 2
+samples_per_step: 8
+temperature: 1.0
+timeout_sec: 2700
+run_dir: null
+data_path: null
+baseline_command_override: null
+candidate_command_override: null
+experiment_name: autoresearch-ttt-discover
+renderer_name: gpt_oss_high_reasoning
+learning_rate: 0.00004
+lora_rank: 32
+kl_penalty_coef: 0.1
+phase1_max_tokens: 26000
+save_every: 2
+wandb_project: null
+num_cpus_per_task: 0
+eval_timeout: 2700
+local_model_path: null
+keep_history: 6
+max_concurrent_evaluations: 8
+gpu_devices:
+  - "0"
+  - "1"
+  - "2"
+  - "3"
+  - "4"
+  - "5"
+  - "6"
+  - "7"
+execution_backend: hyperbolic
+hyperbolic_ssh_host: 85.234.79.51
+hyperbolic_ssh_port: 22
+hyperbolic_ssh_user: user
+hyperbolic_ssh_private_key_path: null
+hyperbolic_repo_root: /home/user/autoresearch
+hyperbolic_prepare_num_shards: 10
+hyperbolic_bootstrap_timeout_sec: 7200
+hyperbolic_bootstrap_commands: null

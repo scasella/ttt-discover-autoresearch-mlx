@@ -1,0 +1,18 @@
+[project]
+name = "ttt-discover-autoresearch-mlx"
+version = "0.1.0"
+description = "TTT-Discover + AutoResearch inner-loop port to MLX for Apple Silicon"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "matplotlib>=3.10.8",
+    "mlx>=0.30.0",
+    "numpy>=2.2.6",
+    "pandas>=2.3.3",
+    "pyarrow>=21.0.0",
+    "regex>=2025.7.34",
+    "requests>=2.32.0",
+    "rustbpe>=0.1.0",
+    "tiktoken>=0.11.0",
+    "ttt-discover @ git+https://github.com/test-time-training/discover@5df1a0ee9b04272ca33de0101ae64dd499e63f29",
+]

@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  local-checks:
+    runs-on: macos-14
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Compile Python entrypoints
+        run: |
+          uv run python -m py_compile \
+            train.py \
+            prepare.py \
+            run_ttt_discover.py \
+            ttt_autoresearch/__init__.py \
+            ttt_autoresearch/cli.py \
+            ttt_autoresearch/config.py \
+            ttt_autoresearch/discover_compat.py \
+            ttt_autoresearch/env.py \
+            ttt_autoresearch/hyperbolic.py \
+            ttt_autoresearch/hyperbolic_mirror.py \
+            ttt_autoresearch/prompt_builder.py \
+            ttt_autoresearch/reward.py \
+            ttt_autoresearch/runner.py \
+            ttt_autoresearch/runpod.py \
+            tests/test_local_port.py
+
+      - name: Run focused tests
+        run: uv run python -m unittest discover -s tests -p 'test_local_port.py'
